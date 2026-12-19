@@ -28,11 +28,11 @@ footer{font-size:12px;color:#8198aa;line-height:1.5;margin-top:18px}
   <div class="orb" aria-hidden="true"><div class="core"></div></div>
   <h1>HYDAR</h1>
   <div class="sub">Voice interface · Android edition</div>
-  <div class="status" id="status">Standby. Tap start and say “HYDAR”.</div>
+  <div class="status" id="status">Standby. Tap start and say “HELLO”.</div>
   <button id="start">START VOICE SESSION</button>
   <button id="stop" class="secondary">STOP LISTENING</button>
   <section class="panel"><h2>LAST HEARD</h2><p id="transcript">Nothing yet.</p></section>
-  <section class="panel"><h2>HYDAR</h2><p id="reply">Awaiting your command, sir.</p></section>
+  <section class="panel"><h2>HELLO</h2><p id="reply">Awaiting your command, sir.</p></section>
   <footer>
     Keep this page open and the screen awake for wake-word listening. This first prototype uses your browser's speech services and simple built-in commands; it is not yet an always-on background assistant or connected AI brain.
   </footer>
@@ -96,9 +96,9 @@ function onResult(event){
     const text=event.results[i][0].transcript.trim();
     transcriptEl.textContent=text;
     const n=normalize(text);
-    if(!waitingForCommand && /\b(hydar|hey hydar)\b/.test(n)){
+    if(!waitingForCommand && /\b(hello)\b/.test(n)){
       waitingForCommand=true;
-      say("At your service. What do you need?");
+      say("At your service,Boss. What do you need?");
     }else if(waitingForCommand){
       waitingForCommand=false;
       handleCommand(text);
