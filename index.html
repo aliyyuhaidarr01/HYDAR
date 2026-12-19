@@ -1,133 +1,410 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#07111f">
-<link rel="manifest" href="manifest.webmanifest">
-<title>HYDAR — Voice Assistant</title>
-<style>
-:root{color-scheme:dark;--cyan:#55dfff;--muted:#91a8bb}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 35%,#12314a 0,#07111f 58%,#030811 100%);color:#eaf8ff;font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:22px}
-main{width:min(100%,480px);text-align:center}.eyebrow{letter-spacing:.28em;color:var(--cyan);font-size:12px}.orb{width:210px;height:210px;margin:34px auto 24px;border:1px solid #55dfff88;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 35px #27caff33,inset 0 0 35px #27caff22;position:relative}
-.orb:before,.orb:after{content:"";position:absolute;border:1px solid #55dfff55;border-radius:50%;inset:13px;animation:pulse 4s ease-in-out infinite}.orb:after{inset:-10px;border-style:dashed;animation:spin 30s linear infinite}
-.core{width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d9fbff,#47cfff 24%,#0875a7 65%,#06223c);box-shadow:0 0 35px #42dfff99}
-@keyframes pulse{50%{transform:scale(1.08);opacity:.45}}@keyframes spin{to{transform:rotate(360deg)}}
-h1{font-size:34px;letter-spacing:.18em;margin:0}.sub{color:var(--muted);margin:9px 0 22px}.status{color:var(--cyan);min-height:26px;margin:15px 0}
-button{border:1px solid #55dfff99;background:#0c2a40;color:#effcff;padding:15px 20px;border-radius:999px;font-weight:650;font-size:15px;width:100%;margin:7px 0;box-shadow:0 0 20px #1acaff18}
-button:active{transform:scale(.98)}button.secondary{background:#101d2b;border-color:#57758b}
-.panel{border:1px solid #31536a;border-radius:18px;background:#071725bb;padding:16px;margin-top:20px;text-align:left}
-.panel h2{font-size:13px;letter-spacing:.12em;color:var(--cyan);margin:0 0 8px}.panel p{color:#b7cad8;font-size:14px;line-height:1.5;margin:0}
-#transcript{min-height:44px;color:#eaf8ff;overflow-wrap:anywhere}
-footer{font-size:12px;color:#8198aa;line-height:1.5;margin-top:18px}
-</style>
-</head>
-<body>
-<main>
-  <div class="eyebrow">PERSONAL AI SYSTEM</div>
-  <div class="orb" aria-hidden="true"><div class="core"></div></div>
-  <h1>HYDAR</h1>
-  <div class="sub">Voice interface · Android edition</div>
-  <div class="status" id="status">Standby. Tap start and say “HELLO”.</div>
-  <button id="start">START VOICE SESSION</button>
-  <button id="stop" class="secondary">STOP LISTENING</button>
-  <section class="panel"><h2>LAST HEARD</h2><p id="transcript">Nothing yet.</p></section>
-  <section class="panel"><h2>HELLO</h2><p id="reply">Awaiting your command, sir.</p></section>
-  <footer>
-    Keep this page open and the screen awake for wake-word listening. This first prototype uses your browser's speech services and simple built-in commands; it is not yet an always-on background assistant or connected AI brain.
-  </footer>
-</main>
-<script>
-const statusEl=document.getElementById('status');
-const transcriptEl=document.getElementById('transcript');
-const replyEl=document.getElementById('reply');
-const startBtn=document.getElementById('start');
-const stopBtn=document.getElementById('stop');
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let recognition=null, running=false, armed=false, waitingForCommand=false, restartTimer=null;
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#050b18">
+  <title>HYDAR | Personal Assistant</title>
 
-function say(text){
-  replyEl.textContent=text;
-  if(!('speechSynthesis' in window)){statusEl.textContent='Speech output is not supported by this browser.';return;}
-  speechSynthesis.cancel();
-  if(recognition){try{recognition.stop()}catch(e){}}
-  const u=new SpeechSynthesisUtterance(text);
-  u.lang='en-GB'; u.rate=0.94; u.pitch=0.88;
-  const voices=speechSynthesis.getVoices();
-  const british=voices.find(v=>/^en-GB/i.test(v.lang));
-  if(british)u.voice=british;
-  u.onend=()=>{if(running&&armed)scheduleRestart(450)};
-  speechSynthesis.speak(u);
-}
-function scheduleRestart(ms=250){
-  clearTimeout(restartTimer);
-  restartTimer=setTimeout(()=>{if(running&&armed)try{recognition.start()}catch(e){}},ms);
-}
-function normalize(s){return s.toLowerCase().replace(/[.,!?]/g,' ').replace(/\s+/g,' ').trim()}
-function handleCommand(raw){
-  const c=normalize(raw);
-  if(!c){say("I didn't catch that. Please repeat.");return}
-  if(/\b(time|what time)\b/.test(c)){say("The time is "+new Intl.DateTimeFormat('en-GB',{hour:'numeric',minute:'2-digit'}).format(new Date()));return}
-  if(/\b(date|today|what day)\b/.test(c)){say("Today is "+new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date()));return}
-  if(c.includes('hello')||c.includes('hi hydar')||c.includes('how are you')){say("I am operational and ready to assist.");return}
-  if(c.startsWith('open ')){
-    const target=c.slice(5).trim();
-    const sites={'youtube':'https://m.youtube.com','google':'https://www.google.com','gmail':'https://mail.google.com','maps':'https://maps.google.com','wikipedia':'https://www.wikipedia.org'};
-    if(sites[target]){say("Opening "+target);setTimeout(()=>window.open(sites[target],'_blank'),500);return}
-    say("I can currently open YouTube, Google, Gmail, Maps, or Wikipedia.");return;
-  }
-  if(c.startsWith('remember ')){
-    const note=raw.trim().slice(9);
-    const notes=JSON.parse(localStorage.getItem('hydar_notes')||'[]');
-    notes.push({text:note,at:new Date().toISOString()});
-    localStorage.setItem('hydar_notes',JSON.stringify(notes));
-    say("Saved to this browser's local notes.");return;
-  }
-  if(c.includes('read my notes')||c.includes('what did i ask you to remember')){
-    const notes=JSON.parse(localStorage.getItem('hydar_notes')||'[]');
-    say(notes.length?("Your notes are: "+notes.slice(-5).map(n=>n.text).join('. ')):"You have no saved notes.");return;
-  }
-  if(c.includes('stop listening')||c.includes('go to sleep')){stopListening();say("Voice session stopped. Goodbye.");return}
-  say("I heard: "+raw+". That command is not available in this starter version yet.");
-}
-function onResult(event){
-  for(let i=event.resultIndex;i<event.results.length;i++){
-    if(!event.results[i].isFinal)continue;
-    const text=event.results[i][0].transcript.trim();
-    transcriptEl.textContent=text;
-    const n=normalize(text);
-    if(!waitingForCommand && /\bhello\b/.test(n)){
-      waitingForCommand=true;
-      say("At your service,Boss. What do you need?");
-    }else if(waitingForCommand){
-      waitingForCommand=false;
-      handleCommand(text);
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #10294b, #050914 65%);
+      color: #eaf6ff;
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
     }
-  }
-}
-function startListening(){
-  if(!SR){statusEl.textContent='Speech recognition is unavailable. Try current Google Chrome on Android.';return}
-  if(!recognition){
-    recognition=new SR();
-    recognition.lang='en-GB';
-    recognition.continuous=true;
-    recognition.interimResults=false;
-    recognition.onresult=onResult;
-    recognition.onerror=e=>{if(e.error==='not-allowed'){statusEl.textContent='Microphone permission was denied. Allow it in Chrome site settings.';running=false;return}statusEl.textContent='Voice service: '+e.error};
-    recognition.onend=()=>{if(running&&armed)scheduleRestart(600)};
-  }
-  running=true;armed=true;waitingForCommand=false;
-  statusEl.textContent='Listening while this page stays open. Say “Hello”.';
-  try{recognition.start()}catch(e){statusEl.textContent='Starting voice recognition…'}
-}
-function stopListening(){
-  running=false;armed=false;waitingForCommand=false;clearTimeout(restartTimer);
-  if(recognition)try{recognition.stop()}catch(e){}
-  statusEl.textContent='Standby. Tap start to listen again.';
-}
-startBtn.addEventListener('click',startListening);
-stopBtn.addEventListener('click',stopListening);
-if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
-</script>
+
+    .panel {
+      width: 100%;
+      max-width: 520px;
+      text-align: center;
+      border: 1px solid #1678a8;
+      border-radius: 24px;
+      padding: 30px 22px;
+      background: rgba(5, 15, 32, .92);
+      box-shadow: 0 0 35px #0879b744;
+    }
+
+    h1 {
+      font-size: 48px;
+      letter-spacing: 8px;
+      color: #56d7ff;
+      margin: 10px 0;
+      text-shadow: 0 0 22px #00aaff;
+    }
+
+    .subtitle {
+      color: #91b9d5;
+      letter-spacing: 3px;
+      font-size: 11px;
+    }
+
+    .orb {
+      width: 145px;
+      height: 145px;
+      border: 2px solid #36cfff;
+      border-radius: 50%;
+      margin: 28px auto;
+      display: grid;
+      place-items: center;
+      color: #68ddff;
+      font-size: 42px;
+      box-shadow: 0 0 25px #00aaff88, inset 0 0 25px #00aaff44;
+      animation: pulse 3s infinite;
+    }
+
+    @keyframes pulse {
+      50% { box-shadow: 0 0 45px #00caff, inset 0 0 35px #00aaff88; }
+    }
+
+    #status {
+      color: #69dfff;
+      min-height: 24px;
+      margin: 16px 0;
+    }
+
+    #output {
+      min-height: 65px;
+      padding: 16px;
+      border-radius: 12px;
+      background: #0b1a2d;
+      border: 1px solid #16446a;
+      line-height: 1.5;
+      margin: 18px 0;
+      overflow-wrap: anywhere;
+    }
+
+    button {
+      width: 100%;
+      border: 1px solid #36cfff;
+      background: #07365a;
+      color: white;
+      padding: 15px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: bold;
+      margin: 7px 0;
+      cursor: pointer;
+    }
+
+    button:active { background: #0878aa; }
+
+    .stop {
+      background: #351b2a;
+      border-color: #d45b79;
+    }
+
+    .hint {
+      color: #8caac2;
+      font-size: 12px;
+      line-height: 1.7;
+      margin-top: 22px;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="panel">
+    <div class="subtitle">PERSONAL VOICE ASSISTANT</div>
+    <h1>HYDAR</h1>
+    <div class="subtitle">YOUR ASSISTANT. YOUR COMMAND.</div>
+
+    <div class="orb">H</div>
+
+    <div id="status">SYSTEM STANDBY</div>
+    <div id="output">Good day, Boss. HYDAR is ready.</div>
+
+    <button id="startButton">START VOICE SESSION</button>
+    <button id="stopButton" class="stop">STOP LISTENING</button>
+
+    <div class="hint">
+      Say <strong>HELLO</strong> to wake HYDAR.<br>
+      Then give your command.<br>
+      Example: "What time is it?"
+    </div>
+  </main>
+
+  <script>
+    const statusBox = document.getElementById("status");
+    const outputBox = document.getElementById("output");
+    const startButton = document.getElementById("startButton");
+    const stopButton = document.getElementById("stopButton");
+
+    const SpeechRecognition =
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
+
+    let recognition;
+    let listening = false;
+    let speaking = false;
+    let awaitingCommand = false;
+    let restartTimer = null;
+
+    function showStatus(message) {
+      statusBox.textContent = message;
+    }
+
+    function showOutput(message) {
+      outputBox.textContent = message;
+    }
+
+    function getBritishVoice() {
+      const voices = window.speechSynthesis.getVoices();
+
+      return voices.find(v =>
+        v.lang && v.lang.toLowerCase() === "en-gb"
+      ) || voices.find(v =>
+        v.lang && v.lang.toLowerCase().startsWith("en-gb")
+      ) || voices.find(v =>
+        v.lang && v.lang.toLowerCase().startsWith("en")
+      ) || null;
+    }
+
+    function speak(message, callback) {
+      if (!("speechSynthesis" in window)) {
+        showOutput(message);
+        showStatus("VOICE OUTPUT NOT SUPPORTED");
+        return;
+      }
+
+      speaking = true;
+      showOutput(message);
+      showStatus("HYDAR SPEAKING");
+
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+      }
+
+      window.speechSynthesis.cancel();
+
+      const utterance = new SpeechSynthesisUtterance(message);
+      utterance.lang = "en-GB";
+      utterance.rate = 0.92;
+      utterance.pitch = 0.9;
+      utterance.volume = 1;
+
+      const voice = getBritishVoice();
+      if (voice) utterance.voice = voice;
+
+      utterance.onend = () => {
+        speaking = false;
+
+        if (callback) callback();
+
+        if (listening) {
+          showStatus(awaitingCommand
+            ? "LISTENING FOR YOUR COMMAND"
+            : 'LISTENING — SAY "HELLO"');
+          startRecognition();
+        }
+      };
+
+      utterance.onerror = () => {
+        speaking = false;
+        showStatus("VOICE ERROR — CHECK PHONE SOUND");
+        if (listening) startRecognition();
+      };
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function startRecognition() {
+      if (!recognition || !listening || speaking) return;
+
+      clearTimeout(restartTimer);
+
+      try {
+        recognition.start();
+      } catch (error) {
+        // Recognition may already be running.
+      }
+    }
+
+    function openWebsite(url, description) {
+      speak("Opening " + description + ", Boss.");
+      window.open(url, "_blank");
+    }
+
+    function handleCommand(command) {
+      const text = command.toLowerCase().trim();
+
+      if (!text) {
+        speak("I didn't catch that, Boss. Please repeat.");
+        return;
+      }
+
+      if (text.includes("time")) {
+        const time = new Date().toLocaleTimeString("en-GB", {
+          hour: "numeric",
+          minute: "2-digit"
+        });
+        speak("The time is " + time + ", Boss.");
+      }
+
+      else if (text.includes("date") || text.includes("day is it")) {
+        const date = new Date().toLocaleDateString("en-GB", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric"
+        });
+        speak("Today is " + date + ", Boss.");
+      }
+
+      else if (text.includes("how are you")) {
+        speak("I am functioning properly, Boss. Thank you for asking.");
+      }
+
+      else if (text.includes("your name") || text.includes("who are you")) {
+        speak("I am HYDAR, your personal assistant, Boss.");
+      }
+
+      else if (text.includes("youtube")) {
+        openWebsite("https://www.youtube.com", "YouTube");
+      }
+
+      else if (text.includes("google")) {
+        openWebsite("https://www.google.com", "Google");
+      }
+
+      else if (text.includes("gmail")) {
+        openWebsite("https://mail.google.com", "Gmail");
+      }
+
+      else if (text.includes("maps")) {
+        openWebsite("https://maps.google.com", "Google Maps");
+      }
+
+      else if (text.includes("wikipedia")) {
+        openWebsite("https://www.wikipedia.org", "Wikipedia");
+      }
+
+      else if (text.startsWith("remember ")) {
+        const note = text.substring(9).trim();
+        const notes = JSON.parse(localStorage.getItem("hydarNotes") || "[]");
+        notes.push(note);
+        localStorage.setItem("hydarNotes", JSON.stringify(notes));
+        speak("I have saved that note, Boss.");
+      }
+
+      else if (text.includes("read my notes") || text.includes("read notes")) {
+        const notes = JSON.parse(localStorage.getItem("hydarNotes") || "[]");
+
+        if (!notes.length) {
+          speak("You have no saved notes, Boss.");
+        } else {
+          speak("Here are your notes, Boss. " + notes.join(". "));
+        }
+      }
+
+      else if (text.includes("clear notes")) {
+        localStorage.removeItem("hydarNotes");
+        speak("Your notes have been cleared, Boss.");
+      }
+
+      else if (text.includes("sleep") || text.includes("stop listening")) {
+        listening = false;
+        awaitingCommand = false;
+        speak("Going to standby, Boss.");
+        showStatus("SYSTEM STANDBY");
+      }
+
+      else {
+        speak("I heard you, Boss, but that command is not available yet.");
+      }
+    }
+
+    function setupRecognition() {
+      if (!SpeechRecognition) {
+        showStatus("SPEECH RECOGNITION NOT SUPPORTED");
+        showOutput("Please open HYDAR in a supported version of Google Chrome.");
+        return false;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = "en-GB";
+      recognition.continuous = true;
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onresult = (event) => {
+        const result = event.results[event.results.length - 1];
+        if (!result || !result.isFinal) return;
+
+        const transcript = result[0].transcript.trim();
+        showOutput("You said: " + transcript);
+
+        if (!awaitingCommand && /\bhello\b/i.test(transcript)) {
+          awaitingCommand = true;
+          speak("At your service, Boss. What do you need?");
+          return;
+        }
+
+        if (awaitingCommand) {
+          awaitingCommand = false;
+          handleCommand(transcript);
+        }
+      };
+
+      recognition.onerror = (event) => {
+        if (event.error === "not-allowed") {
+          listening = false;
+          showStatus("MICROPHONE PERMISSION DENIED");
+          showOutput("Boss, please allow microphone access in your browser settings.");
+        } else if (event.error === "no-speech") {
+          showStatus('LISTENING — SAY "HELLO"');
+        } else if (event.error !== "aborted") {
+          showStatus("MICROPHONE: " + event.error);
+        }
+      };
+
+      recognition.onend = () => {
+        if (listening && !speaking) {
+          restartTimer = setTimeout(startRecognition, 700);
+        }
+      };
+
+      return true;
+    }
+
+    startButton.addEventListener("click", () => {
+      if (!recognition && !setupRecognition()) return;
+
+      listening = true;
+      awaitingCommand = false;
+      showStatus("STARTING MICROPHONE...");
+      speak("HYDAR systems online. I am listening, Boss.");
+    });
+
+    stopButton.addEventListener("click", () => {
+      listening = false;
+      awaitingCommand = false;
+      clearTimeout(restartTimer);
+
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+      }
+
+      window.speechSynthesis.cancel();
+      speaking = false;
+      showStatus("SYSTEM STANDBY");
+      showOutput("HYDAR is standing by, Boss.");
+    });
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+      };
+    }
+  </script>
 </body>
 </html>
