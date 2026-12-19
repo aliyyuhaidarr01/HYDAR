@@ -96,7 +96,7 @@ function onResult(event){
     const text=event.results[i][0].transcript.trim();
     transcriptEl.textContent=text;
     const n=normalize(text);
-    if(!waitingForCommand && /\b(hello)\b/.test(n)){
+    if(!waitingForCommand && /\bhello\b/.test(n)){
       waitingForCommand=true;
       say("At your service,Boss. What do you need?");
     }else if(waitingForCommand){
@@ -117,7 +117,7 @@ function startListening(){
     recognition.onend=()=>{if(running&&armed)scheduleRestart(600)};
   }
   running=true;armed=true;waitingForCommand=false;
-  statusEl.textContent='Listening while this page stays open. Say “HYDAR”.';
+  statusEl.textContent='Listening while this page stays open. Say “Hello”.';
   try{recognition.start()}catch(e){statusEl.textContent='Starting voice recognition…'}
 }
 function stopListening(){
